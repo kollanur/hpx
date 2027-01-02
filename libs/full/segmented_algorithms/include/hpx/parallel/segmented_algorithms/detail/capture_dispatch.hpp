@@ -282,11 +282,11 @@ namespace hpx::parallel::detail {
     constexpr std::size_t max_capture_batch_elements() noexcept
     {
         constexpr std::size_t element_bytes =
-            (std::max) (sizeof(Value1), sizeof(Value2));
+            (std::max)(sizeof(Value1), sizeof(Value2));
 
         constexpr std::size_t count = max_capture_batch_bytes / element_bytes;
 
-        return (std::max) (std::size_t(1), count);
+        return (std::max)(std::size_t(1), count);
     }
 
     HPX_CXX_EXPORT template <typename LocalIterator>
@@ -1116,6 +1116,19 @@ namespace hpx::parallel::detail {
         }
     }
 
+    HPX_CXX_EXPORT template <typename RawIterator>
+    auto get_plain_iterator(RawIterator const& raw)
+    {
+        if constexpr (requires { raw.base(); })
+        {
+            return raw.base();
+        }
+        else
+        {
+            return raw;
+        }
+    }
+
     HPX_CXX_EXPORT template <typename Value1, typename Value2, typename Chunk,
         typename Algo, typename ExPolicy, typename IsSeq, typename... Args>
     struct batch_receiver
@@ -1236,9 +1249,8 @@ namespace hpx::parallel::detail {
             Algo const&, ExPolicy policy, CallArgs&&... args)
         {
             // output iterator without the shared_ptr to the partition
-            using plain_iterator = std::decay_t<decltype(output_traits::local(
-                std::declval<output_iterator>())
-                    .base())>;
+            using plain_iterator = std::decay_t<decltype(get_plain_iterator(
+                output_traits::local(std::declval<output_iterator>())))>;
 
             using plain_algorithm =
                 typename std::decay_t<Algo>::template rebind<plain_iterator>;
@@ -1268,7 +1280,7 @@ namespace hpx::parallel::detail {
         {
             // raw_dest keeps the partition alive, plain_dest does the work
             auto raw_dest = output_traits::local(HPX_MOVE(dest));
-            auto plain_dest = raw_dest.base();
+            auto plain_dest = get_plain_iterator(raw_dest);
 
             auto result = hpx::copy(policy, first, last, plain_dest);
 
@@ -1316,7 +1328,7 @@ namespace hpx::parallel::detail {
 
             // raw_dest keeps the partition alive, plain_dest does the work
             auto raw_dest = output_traits::local(HPX_MOVE(dest));
-            auto plain_dest = raw_dest.base();
+            auto plain_dest = get_plain_iterator(raw_dest);
 
             auto result =
                 invoke_dispatcher(algo, HPX_MOVE(policy), first1, last1, first2,
